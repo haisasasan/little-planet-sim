@@ -25,6 +25,38 @@ html,body{margin:0;padding:0;height:100%;background:#05060d;overflow:hidden;over
 #end button{font:inherit;font-size:16px;letter-spacing:.12em;color:#f6ecd9;background:rgba(255,176,102,.14);
   border:1px solid rgba(255,190,120,.5);border-radius:26px;padding:13px 28px;-webkit-appearance:none;appearance:none}
 #end button:active{background:rgba(255,176,102,.3)}
+#end .ln2{font-size:12.5px;line-height:1.8;letter-spacing:.06em;opacity:.75;margin:0 24px 18px;text-align:center;font-family:-apple-system,"Hiragino Sans",sans-serif}
+/* 開始画面と遊び方（説明の層）。? ボタンから同じ画面を読み返す。開いている間、遊びは止まる */
+#intro{position:fixed;inset:0;z-index:5;display:flex;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:calc(18px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;
+  background:rgba(5,6,13,.87);color:#f3ead8;font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+  opacity:1;transition:opacity .35s ease}
+#intro[hidden]{display:none}
+#intro.out{opacity:0;pointer-events:none}
+#intro .box{margin:auto;width:100%;max-width:370px}
+#intro .ti{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;font-size:30px;letter-spacing:.32em;text-align:center;margin:0 0 10px .32em}
+#intro .what{font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;font-size:15px;line-height:1.85;letter-spacing:.04em;text-align:center;margin:0 0 18px}
+#intro .hd{font-size:11.5px;letter-spacing:.3em;opacity:.55;margin:0 0 7px}
+#intro .ops{margin:0 0 14px}
+#intro .op{display:flex;align-items:flex-start;font-size:14px;line-height:1.65;letter-spacing:.02em;margin:0 0 9px}
+#intro .op b{flex:0 0 68px;color:#ffbe78;font-weight:600;letter-spacing:.04em}
+#intro .look{margin:0 0 16px;padding:0 0 0 1.1em;font-size:12.5px;line-height:1.7;opacity:.82}
+#intro .look li{margin:0 0 4px}
+#intro .aim{font-size:14px;line-height:1.7;margin:0 0 22px;padding:10px 12px;border:1px solid rgba(255,190,120,.3);border-radius:10px;background:rgba(255,176,102,.06)}
+#intro .aim b{color:#ffbe78;font-weight:600;margin-right:.7em}
+#intro .go{text-align:center;position:-webkit-sticky;position:sticky;bottom:0;padding:12px 0 2px;
+  background:linear-gradient(to bottom,rgba(5,6,13,0),rgba(5,6,13,.92) 38%)}
+#intro button{font-family:inherit;font-size:17px;letter-spacing:.14em;color:#f6ecd9;background:rgba(255,176,102,.18);
+  border:1px solid rgba(255,190,120,.6);border-radius:28px;padding:15px 0;min-width:220px;-webkit-appearance:none;appearance:none}
+#intro button:active{background:rgba(255,176,102,.34)}
+#intro button[hidden]{display:none}
+#helpBtn{position:fixed;left:calc(6px + env(safe-area-inset-left));top:calc(6px + env(safe-area-inset-top));z-index:4;
+  width:44px;height:44px;padding:0;margin:0;border:0;background:none;opacity:.72;-webkit-appearance:none;appearance:none}
+#helpBtn span{display:block;width:28px;height:28px;margin:8px;box-sizing:border-box;border-radius:50%;
+  border:1px solid rgba(243,234,216,.5);background:rgba(5,6,13,.4);color:#f3ead8;
+  font:600 15px/26px -apple-system,"Hiragino Sans",sans-serif;text-align:center}
+#helpBtn:active span{background:rgba(255,176,102,.3)}
+#helpBtn[hidden]{display:none}
 #rec{position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#0b0d16;color:#dfe3ee;
   font:13px/1.5 -apple-system,"Hiragino Sans",sans-serif;padding:16px;box-sizing:border-box;-webkit-user-select:text;user-select:text}
 #rec table{border-collapse:collapse;font-size:12px;margin:8px 0 16px}
@@ -35,8 +67,32 @@ html,body{margin:0;padding:0;height:100%;background:#05060d;overflow:hidden;over
 <body>
 <canvas id="cv"></canvas>
 <div id="safe"></div>
-<div id="end"><div class="nm"></div><div class="ln"></div><div class="tm"></div><button id="again" type="button">もう一度（別の島で）</button></div>
+<div id="end"><div class="nm"></div><div class="ln"></div><div class="tm"></div><div class="ln2">別の島で、はじめから遊びます。<br>島ごとに、舟の来やすさ・最初の技・子どもの数がちがいます。</div><button id="again" type="button">もう一度（別の島で）</button></div>
 <div id="rec" hidden></div>
+<div id="intro" hidden>
+ <div class="box">
+  <div class="ti">小さな惑星</div>
+  <p class="what">あなたは、小さな星の村を照らす「火の光」。<br>光で人々に技を受けつがせ、発明を育てるゲームです。</p>
+  <div class="hd">遊び方</div>
+  <div class="ops">
+    <div class="op"><b>タップ</b><span>火種の壺をタップして、火を灯す。</span></div>
+    <div class="op"><b>ドラッグ</b><span>画面を指でなぞると、光がついてくる。光の中の人は、技を正しく覚える。暗がりでは覚え違えやすいが、発明が生まれるのは暗がりだけ。</span></div>
+    <div class="op"><b>長押し</b><span>真ん中のたき火（炉）を、指を動かさずに押し続けると、火が燃え立つ。海の向こうから舟が来て、村に足りない技を運ぶ。かわりに森の木が燃える。</span></div>
+  </div>
+  <div class="hd">見かた</div>
+  <ul class="look">
+    <li>頭の上の印は、その人の技。揺れて、ひびの入った印は、覚え違えた技。</li>
+    <li>下の棚は村の技。点は、それを持つ人の数。持つ人がみな死ぬと、その技は失われる。持つのが年寄り一人だけになると、印が赤く脈打つ。</li>
+    <li>ときどき冬が来る。光が小さくなり、年寄りが死にやすい。森が少ないと、もっと厳しい。</li>
+  </ul>
+  <p class="aim"><b>目的</b>発明を重ね、棚の右に出る「芽」の3つの枠を技で埋めて、畑をひらく。</p>
+  <div class="go">
+    <button id="startBtn" type="button">はじめる</button>
+    <button id="closeIntro" type="button" hidden>とじる</button>
+  </div>
+ </div>
+</div>
+<button id="helpBtn" type="button" aria-label="遊び方" hidden><span>?</span></button>
 
 <script id="core">
 // 小さな惑星 v7 第1段の試作：本体（DOM に触れない。ヘッドレスでそのまま動かせる）
@@ -1080,7 +1136,7 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     return { parts: [], rings: [], fly: [], fall: [], learnPop: {}, shelfPop: {}, shelfCrack: {}, burnTrees: {}, growTrees: {},
       flash: 0, flashC: '255,230,190', pillar: -99, igniteT: -99, shelfT: -99, sproutT: -99, huts: [], hutForm: 'pit', hutMorph: -99,
       canoeFade: 0, deco: { jomon: 0, oami: 0, fune: 0 }, field: 0, ring: 0, endShown: false, stoneRise: {}, lastSnow: 0, snow: [], ember: [],
-      shake: 0, charge: 0 };
+      shake: 0, charge: 0, guide: {} };
   }
   function startRun(retry) {
     var seed = Q.seed && firstRun ? (+Q.seed >>> 0) : (firstRun ? 20261207 : (Math.floor(Math.random() * 2147483647) >>> 0));
@@ -1090,9 +1146,10 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     var runs = lsGet(RUN_KEY, 0) + 1; lsSet(RUN_KEY, runs);
     rec = { v: 7, n: runs, seed: seed, start: new Date().toISOString(), end: null, playedSec: 0, litAt: null, guideEndAt: null,
       freeSec: 0, drags: 0, dragsFree: 0, holds: 0, holdsFree: 0, inventions: [], lost: [], ending: null, retry: false,
-      years: 0, firstRun: firstRun, dev: (Q.seed || Q.speed) ? true : undefined };
+      years: 0, firstRun: firstRun, dev: (Q.seed || Q.speed) ? true : undefined, helps: 0, introSec: null };
     saveRec(true);
     document.getElementById('end').className = '';
+    setHelpBtn(!overlayOpen);
   }
   function saveRec(force) {
     if (!sim || !rec) return;
@@ -1265,6 +1322,7 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     el.querySelector('.tm').textContent = '遊んだ時間 ' + Math.floor(s / 60) + '分' + (s % 60) + '秒';
     rec.end = new Date().toISOString();
     el.className = 'on';
+    setHelpBtn(false);
   }
 
   // ---------- 描画の部品 ----------
@@ -2223,6 +2281,7 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
         c.strokeStyle = 'rgba(255,220,170,' + 0.9 * fade + ')'; c.beginPath(); c.arc(hx2, hy2, 15, -Math.PI / 2, -Math.PI / 2 + prog * 6.283); c.stroke();
         drawHand(hx2, hy2, ph3 > 0.08 && ph3 < 0.75 ? 1 : 0, fade);
       }
+      drawGuide(S, h, dt);
     } else fx.hintT = 0;
     // 画面の閃光
     if (fx.flash > 0.005) {
@@ -2233,6 +2292,50 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     var vg = c.createRadialGradient(CX, VH * 0.5, VH * 0.3, CX, VH * 0.5, VH * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
     c.fillStyle = vg; c.fillRect(XL, 0, XR - XL, VH);
+  }
+
+  // ---------- 最初の操作の案内文（説明の層。指の絵のそばに短い一文） ----------
+  // 指の絵と同じ時に出て、その操作を一度したら二度と出ない（指の絵の「済み」は端末に残る）。
+  // 壺の案内は押すまで出す（遊びが押すのを待っているため）。光と炉の案内は1回の通しで6秒だけ。常時は出さない。
+  // 字幕の規則（一行16字・1分に3つ）：はじめてから最初の1分（本体の時間）は案内文を例外とする。
+  // 1分を過ぎてから出る案内文は16字以内で、字幕が出ていない時、かつ直前1分の字幕が3つ未満の時だけ出す。
+  // 本体の字幕の数えには足さない（字幕を遅らせたり落としたりしない＝監督の拍を動かさない）。
+  var GUIDE = {
+    ember: { text: '壺をタップして火を灯そう', dur: 0 },
+    drag: { text: 'ドラッグで光を動かせる', dur: 6 },
+    hold: { text: '炉を長押しして、舟を呼ぼう', dur: 6 }
+  };
+  var GUIDE_FREE_SEC = 60;
+  function capsLastMin(S) { var n = 0; for (var i = 0; i < S.capLog.length; i++) if (S.t - S.capLog[i] < 60) n++; return n; }
+  function pillPath(x, y, w, h) {
+    var c = ctx, r = h / 2;
+    c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+    c.lineTo(x + r, y + h); c.arc(x + r, y + r, r, Math.PI / 2, Math.PI * 1.5); c.closePath();
+  }
+  function drawGuide(S, h, dt) {
+    var key = h.type === 'tap' ? h.at : h.type, G = GUIDE[key];
+    if (!G) return;
+    var st = fx.guide[key] || (fx.guide[key] = { on: false, t: 0, over: false });
+    if (st.over) return;
+    if (!st.on) {
+      if (S.t >= GUIDE_FREE_SEC && (S.cap || capsLastMin(S) >= K.CAP_PER_MIN)) return;
+      st.on = true;
+    }
+    if (!overlayOpen) st.t += dt;
+    if (G.dur && st.t >= G.dur) { st.over = true; return; }
+    var a = clamp(st.t / 0.5, 0, 1) * (G.dur ? clamp((G.dur - st.t) / 0.6, 0, 1) : 1);
+    if (a <= 0.01) return;
+    // 置き場所：指の絵のすぐ下（地面の下の暗い所）。光の案内は指が地面の下を動くので、その下
+    var c = ctx, x = key === 'ember' ? S.emberX : CX, y = sy(x) + (key === 'drag' ? 86 : 62);
+    c.save();
+    c.font = '600 14px -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    var w = c.measureText(G.text).width + 28, ph = 28;
+    x = clamp(x, XL + w / 2 + 6, XR - w / 2 - 6);
+    c.globalAlpha = 0.66 * a; c.fillStyle = '#05060d'; pillPath(x - w / 2, y - ph / 2, w, ph); c.fill();
+    c.globalAlpha = 0.55 * a; c.strokeStyle = 'rgba(255,200,140,0.7)'; c.lineWidth = 0.8; c.stroke();
+    c.globalAlpha = a; c.fillStyle = '#ffe4bd'; c.fillText(G.text, x, y + 0.5);
+    c.restore();
   }
 
   function tickFx(dt) {
@@ -2267,10 +2370,13 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     var dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 1 / 60;
     lastT = now;
     try {
-      acc += dt * speedMul;
-      var steps = 0;
-      while (acc >= 1 / 60 && steps < 40 * Math.ceil(speedMul)) { sim.step(1 / 60); acc -= 1 / 60; steps++; }
-      if (steps >= 40 * Math.ceil(speedMul)) acc = 0;
+      if (overlayOpen) acc = 0; // 開始画面・遊び方を開いている間は、本体の時間を進めない
+      else {
+        acc += dt * speedMul;
+        var steps = 0;
+        while (acc >= 1 / 60 && steps < 40 * Math.ceil(speedMul)) { sim.step(1 / 60); acc -= 1 / 60; steps++; }
+        if (steps >= 40 * Math.ceil(speedMul)) acc = 0;
+      }
       handleEvents();
       tickFx(dt);
       var S = sim.S, fire = S.T0 == null ? 0 : (S.ending && S.ending.kind === 'out' ? Math.max(0, 1 - S.ending.t / 3) : 1 + fx.charge + (fx.pillar >= 0 && fx.pillar < 2 ? 0.8 : 0));
@@ -2285,8 +2391,49 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     }
   }
 
+  // ---------- 開始画面と「?」（説明の層） ----------
+  // 開始画面：読み込みのたびに出す。「はじめる」は星を押すのと同じ（そのまま星に寄り、浜に舟が着く）。
+  // 「?」：同じ遊び方を読み返す。開いている間は遊びを止める（本体の時間を進めない。規則・監督は本体の時間で動くので変わらない）。
+  var introEl = document.getElementById('intro'), startBtn = document.getElementById('startBtn'),
+    closeBtn = document.getElementById('closeIntro'), helpBtn = document.getElementById('helpBtn');
+  var overlayOpen = true, introTok = 0;
+  function setHelpBtn(on) { if (helpBtn) helpBtn.hidden = !on; }
+  function releasePointer() {
+    if (!ptr) return;
+    if (ptr.drag) sim.dragEnd(); else if (ptr.hearth) sim.press(false);
+    try { cv.releasePointerCapture(ptr.id); } catch (e) { }
+    ptr = null;
+  }
+  function showIntro(asHelp) {
+    introTok++;
+    releasePointer();
+    overlayOpen = true;
+    introEl.classList.remove('out'); introEl.hidden = false; introEl.scrollTop = 0;
+    startBtn.hidden = !!asHelp; closeBtn.hidden = !asHelp;
+    setHelpBtn(false);
+  }
+  function hideIntro() {
+    var tok = ++introTok;
+    overlayOpen = false;
+    introEl.classList.add('out');
+    setTimeout(function () { if (tok === introTok) introEl.hidden = true; }, 380);
+    setHelpBtn(true);
+  }
+  startBtn.addEventListener('click', function () {
+    AU.init(); hideIntro();
+    if (rec) { rec.introSec = Math.round((Date.now() - runStartWall) / 1000); saveRec(true); }
+    if (sim) sim.tapStart();
+  });
+  closeBtn.addEventListener('click', function () { hideIntro(); });
+  helpBtn.addEventListener('click', function () {
+    AU.init(); showIntro(true);
+    if (rec) { rec.helps = (rec.helps || 0) + 1; saveRec(true); }
+  });
+  document.addEventListener('keydown', function (e) { if ((e.key === 'Escape' || e.key === 'Esc') && overlayOpen && !closeBtn.hidden) hideIntro(); });
+
   layout();
   startRun(false);
+  showIntro(false);
   requestAnimationFrame(frame);
   window.__lps7 = { get sim() { return sim; }, get fx() { return fx; }, render: render, frame: frame, layout: layout, startRun: startRun };
 
