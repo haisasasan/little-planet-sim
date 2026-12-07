@@ -129,10 +129,10 @@ var LPS = (function () {
     OLD_MIN: 50,                // 死の判定を始める年齢
     H0: 0.10, HK: 0.35,         // 年寄りの死にやすさ（年ごと） H0*exp((年齢-寿命)*HK)
     WINTER_MUL: 2, HARSH_MUL: 1.6, JOMON_MUL: 0.55, HERB_MUL: 0.55,
-    LEARN_AGE: 6, LEARN_SEC: 2, NEAR: 28, MAX_MARKS: 2,   // 調整：LEARN_SEC 3→2（覚えるのに要る時間。光の中でも暗がりでも同じつまみ）
+    LEARN_AGE: 6, LEARN_SEC: 1.5, NEAR: 28, MAX_MARKS: 4,   // 調整：LEARN_SEC 3→2→1.5（覚えるのに要る時間。光の中でも暗がりでも同じつまみ。2回目の調整で1.5：トメ・舟の客から薬草・石の刃が写る窓を広げる）。MAX_MARKS 2→4（ユーザーの決定 2026-12-07。1人が持てる技の上限）
     P_OK: 0.40, P_BAD: 0.45,    // 暗がり：正しい40%・崩れた45%・覚えない15%
     P_NONE_FROM_BAD: 0.40,      // 崩れた印から暗がりで覚える時の、覚えない率
-    SPARK_HOLD: 3, SPARK_P: 0.50, PLANT_P: 0.20,          // 調整：SPARK_HOLD 4→3、SPARK_P 0.30→0.50（暗がりの発明を起きやすく）
+    SPARK_HOLD: 2.5, SPARK_P: 0.80, PLANT_P: 0.20,        // 調整：SPARK_HOLD 4→3→2.5、SPARK_P 0.30→0.50→0.80（暗がりの発明を起きやすく。2回目：並んで休む4〜7秒の中で火花が出きるように）
     POP_MAX: 14, BIRTH_BASE: 0.10, BIRTH_NET: 0.06, OAMI_MUL: 1.8, FERT_MIN: 17, FERT_MAX: 44,
     TREES: 12, TREE_REGROW: 8, BURN_TREES: 3, HOLD_SEC: 0.5, BURN_COOL: 1.2,
     SHIP_GAP: [38, 30, 22, 34], SHIP_CALL_MIN: 4, SHIP_CALL_MAX: 12, FUNE_EVERY: 40,
@@ -140,12 +140,12 @@ var LPS = (function () {
     ATTRACT_CHILD: 135, ATTRACT_ADULT: 115, P_LIGHT_CHILD: 0.5, P_LIGHT_ADULT: 0.6,
     SPEED: 24,
     // 監督（火を灯した時からの秒。4-3 の時刻は、灯すのが 0:20〜0:25 の想定で合わせてある）
-    D_SIT: 5.5, D_KID_WAIT: 26, D_ADULT_WORK: 40, D_PAIR: 24, D_PAIR_RETRY: 5, D_PAIR_HOLD: 18,   // 調整：D_PAIR 34→24、D_PAIR_RETRY 9→5
+    D_SIT: 5.5, D_KID_WAIT: 26, D_ADULT_WORK: 30, D_PAIR: 24, D_PAIR_RETRY: 5, D_PAIR_HOLD: 18,   // 調整：D_PAIR 34→24、D_PAIR_RETRY 9→5。2回目：D_ADULT_WORK 40→30（子が1人の島では、案内の指が子を光の中へ運ぶので暗がりで覚え違える子がおらず、最初の崩れた印は大人が持ち場を離れてからになる。その時刻を10秒早める）
     D_HILL0: 55, D_HILL1: 135, D_SHIP: 115, GUIDE_END: 160, WAVE: 45,
-    TOME_AGE: 42, TOME_LIFE: 66, TOME_DIE_ALONE: 0.6, TOME_DIE_SAVED: 0.3,   // 調整：最初の冬のトメ 0.9→0.6（一人で持つ時）・0.5→0.3（救った時）
+    TOME_AGE: 42, TOME_LIFE: 66, TOME_DIE_ALONE: 0.45, TOME_DIE_SAVED: 0.2,   // 調整：最初の冬のトメ 0.9→0.6→0.45（一人で持つ時）・0.5→0.3→0.2（救った時）。2回目の冬以降のトメ（ふつうの冬の式）は据え置き
     CAP_PER_MIN: 3, CAP_DUR: 2.6,
     AIM_AT: 2, AIM_DUR: 3.4,    // 調整で足した：区切りの始めの狙いの字幕（区切りの始めから2秒、3.4秒出す）
-    // ---- 段2（design-v7-stage2.md 7-2）。上の第1段の値は一つも変えていない ----
+    // ---- 段2（design-v7-stage2.md 7-2）。上の第1段の値は、「調整」と書いたもの（2026-12-07 の調整）のほかは変えていない ----
     SEG_CAP: [240, 150, 150, 120],            // 区切りの上限（秒）。一は灯してから
     SEG_FX: { plant: 7, inv: 5, cap: 5 },     // 区切りの終わりの演出（秒）
     GAP_SEC: 5, GAP_YEARS: [800, 500, 120], GAP_SWAP: 2.2,   // 間の長さ・過ぎる年・村が入れ替わる時刻（星を引いている間）
@@ -1293,7 +1293,7 @@ var LPS = (function () {
       if (S.inv2 === 'kama') return [{ k: 'kamachi', m: ['kama', f, 'kusa'], p: ['kama', 'kusa'] }, { k: 'kagami', m: ['kama', 'garasu', 'hoshi'], p: ['garasu', 'hoshi'] }];
       return [{ k: 'kagami', m: ['gaiyou', 'hoshi', 'sumi'], p: ['gaiyou', 'hoshi'] }, { k: 'kikai', m: ['gaiyou', 'wa', 'sumi'], p: ['wa', 'sumi'] }];
     }
-    // 新しい時代の村（3-3 の6）：年寄り2・子2以上・残りは大人。渡った印を、なるべく別の人に配る（1人2つまで）
+    // 新しい時代の村（3-3 の6）：年寄り2・子2以上・残りは大人。渡った印を、なるべく別の人に配る（1人 K.MAX_MARKS まで。2026-12-07 に 2→4）
     function buildVillage(n, plan) {
       if (S.namePool.length < n + 8) S.namePool = S.namePool.concat(shuffle(NAMES.slice()));
       var kids = Math.max(2, Math.round(n * 0.22)), elders = 2, adults = Math.max(1, n - kids - elders), i;
@@ -3465,17 +3465,22 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     });
   }
 
+  // 頭の上の印：横は2つまで。3つ目・4つ目は上の段に積む（MAX_MARKS 2→4 に合わせた表示だけの変更。2026-12-07）。
+  // 2つ以下の人は前と同じ位置。横幅は最大でも前と同じ37pxなので、隣と重なった時の上下の段分けはそのまま効く。
+  // 上の段へ逃がす高さは、いま描く人の中で一番多い段数に合わせる（誰も3つ以上持たない時は前と同じ19px）
   function drawMarks(S, t, dt) {
     var list = S.people.filter(function (p) { return p.alive && !p.inBoat && (p.skills.length || p.learn); });
     list.sort(function (a, b) { return a.x - b.x; });
-    var lastX = -1e9, lvl = 0;
+    var lastX = -1e9, lvl = 0, maxRows = 1;
+    list.forEach(function (p) { maxRows = Math.max(maxRows, Math.ceil((p.skills.length + (p.learn ? 1 : 0)) / 2)); });
     list.forEach(function (p) {
-      var hp = headPos(p), n = p.skills.length + (p.learn ? 1 : 0), w = n * 18 + (n - 1) * 1;
+      var hp = headPos(p), n = p.skills.length + (p.learn ? 1 : 0), cols = Math.min(n, 2), rows = Math.ceil(n / 2), w = cols * 18 + (cols - 1) * 1;
       if (hp.x - w / 2 < lastX + 2) lvl = lvl ? 0 : 1; else lvl = 0;
       lastX = hp.x + w / 2;
-      var y = hp.y - 11 - lvl * 19 - (p.guest ? 6 : 0);
+      var y = hp.y - 11 - lvl * 19 * maxRows - (p.guest ? 6 : 0);
       var fade = (p.lying ? Math.max(0, 1 - p.lieT / 1.4) : 1) * personAlpha(p);
-      var x = hp.x - w / 2 + 9;
+      // i 番目の印の位置：頭に近い段から左→右に詰め、段ごとに中央揃え
+      var at = function (i) { var r = Math.floor(i / 2), m = Math.min(2, n - r * 2); return { x: hp.x - (m * 18 + (m - 1) * 1) / 2 + 9 + (i % 2) * 19, y: y - r * 19 }; };
       var pop = fx.learnPop[p.id];
       p.skills.forEach(function (s, i) {
         var sc = 18, ring = null;
@@ -3483,16 +3488,17 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
         if (S.endangered[s.k] === p.id) { var pu = 0.5 + 0.5 * Math.sin(t * 6); ring = { c: 'rgb(255,80,70)', a: 0.5 + 0.5 * pu, w: 1.4, o: 1 + pu * 2 }; }
         // 客の印が、影に足りない材料なら、枠と同じ緑で脈打つ（調整 2026-12-07。frameStep の frameNeed）
         else if (p.guest && fx.frameNeed[s.k]) { var pg = 0.5 + 0.5 * Math.sin(t * 4); ring = { c: 'rgb(170,255,150)', a: 0.35 + 0.55 * pg, w: 1.3, o: 1 + pg * 2 }; }
-        drawMark(s.k, x + i * 19, y, sc, s.bad, t, fade, p.id * 1.7 + i, ring);
+        var q = at(i);
+        drawMark(s.k, q.x, q.y, sc, s.bad, t, fade, p.id * 1.7 + i, ring);
       });
       if (p.learn) {
-        var pr = clamp(p.learn.t / K.LEARN_SEC, 0, 1);
-        drawMark(p.learn.k, x + p.skills.length * 19, y, 18 * (0.6 + 0.4 * pr), !p.lit, t * (p.lit ? 0 : 1.6), 0.15 + 0.7 * pr, p.id * 2.3, null);
+        var pr = clamp(p.learn.t / K.LEARN_SEC, 0, 1), ql = at(p.skills.length);
+        drawMark(p.learn.k, ql.x, ql.y, 18 * (0.6 + 0.4 * pr), !p.lit, t * (p.lit ? 0 : 1.6), 0.15 + 0.7 * pr, p.id * 2.3, null);
       }
       if (p.named && (!p.lying || p.lieT < 2)) {
         ctx.save(); ctx.font = '600 11px "Hiragino Mincho ProN","Yu Mincho",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
         ctx.globalAlpha = fade; ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4;
-        ctx.fillStyle = '#ffe9da'; ctx.fillText(p.name, hp.x, y - 11);
+        ctx.fillStyle = '#ffe9da'; ctx.fillText(p.name, hp.x, y - (rows - 1) * 19 - 11);
         ctx.restore();
       }
     });
