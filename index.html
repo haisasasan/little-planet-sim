@@ -30,6 +30,7 @@ html,body{margin:0;padding:0;height:100%;background:#05060d;overflow:hidden;over
 #end .lns{margin:-4px 0 18px;text-align:center}
 #end .lns div{font-size:14.5px;line-height:1.55;letter-spacing:.04em;opacity:.9;margin:0 16px 5px}
 #end .lns div:empty{display:none}
+#end .lns .lw{font-size:12.5px;opacity:.72;margin:-3px 16px 9px;font-family:-apple-system,"Hiragino Sans",sans-serif}
 #intro .op b small{display:block;font-size:10.5px;font-weight:400;opacity:.8;letter-spacing:0;line-height:1.4}
 #intro #contBtn:not([hidden]){display:block;margin:0 auto 10px}
 /* 開始画面と遊び方（説明の層）。? ボタンから同じ画面を読み返す。開いている間、遊びは止まる */
@@ -73,7 +74,7 @@ html,body{margin:0;padding:0;height:100%;background:#05060d;overflow:hidden;over
 <body>
 <canvas id="cv"></canvas>
 <div id="safe"></div>
-<div id="end"><div class="nm"></div><div class="ln"></div><div class="lns"><div class="l1"></div><div class="l2"></div><div class="l3"></div></div><div class="tm"></div><div class="ln2">別の島で、はじめから遊びます。<br>島ごとに、舟の来やすさ・山の鉱脈・寒さ・最初の技がちがいます。</div><button id="again" type="button">もう一度（別の島で）</button></div>
+<div id="end"><div class="nm"></div><div class="ln"></div><div class="lns"><div class="l1"></div><div class="lw"></div><div class="l2"></div><div class="l3"></div></div><div class="tm"></div><div class="ln2">別の島で、はじめから遊びます。<br>島ごとに、舟の来やすさ・山の鉱脈・寒さ・最初の技がちがいます。</div><button id="again" type="button">もう一度（別の島で）</button></div>
 <div id="rec" hidden></div>
 <div id="intro" hidden>
  <div class="box">
@@ -121,19 +122,30 @@ var LPS = (function () {
     HARSH_SHRINK: 0.7,          // 木が6本未満の冬（7-5）
     HARSH_TREES: 6,
     WINTER_LEN: 3,              // 冬は3秒
-    FIRST_WINTER_YEAR: 25,      // 監督：最初の冬は 2:00 ごろ。調整：23.5→25（トメを救う時間を22秒→28秒に）
+    FIRST_WINTER_YEAR: 27,      // 監督：最初の冬は 2:00 ごろ。調整：23.5→25（トメを救う時間を22秒→28秒に）。firefix（2026-12-08）：25→27（最初の冬をさらに遅らせ、縄目・薬草の守りが整う時間を延ばす）
     WINTER_GAP: [7, 6, 5, 7],   // 3:00以降の波（静けさ・高まり・山・回復）の冬の間隔（年）
     WINTER_GAP_GUIDED: 6,
     LIFE_MIN: 60, LIFE_MAX: 75, // 人の一生
     ELDER: 60,                  // 最後の持ち手が脈打つ年齢
     OLD_MIN: 50,                // 死の判定を始める年齢
     H0: 0.10, HK: 0.35,         // 年寄りの死にやすさ（年ごと） H0*exp((年齢-寿命)*HK)
-    WINTER_MUL: 2, HARSH_MUL: 1.6, JOMON_MUL: 0.55, HERB_MUL: 0.55,
-    LEARN_AGE: 6, LEARN_SEC: 1.5, NEAR: 28, MAX_MARKS: 4,   // 調整：LEARN_SEC 3→2→1.5（覚えるのに要る時間。光の中でも暗がりでも同じつまみ。2回目の調整で1.5：トメ・舟の客から薬草・石の刃が写る窓を広げる）。MAX_MARKS 2→4（ユーザーの決定 2026-12-07。1人が持てる技の上限）
+    WINTER_MUL: 1.8, HARSH_MUL: 1.6, JOMON_MUL: 0.55, HERB_MUL: 0.55,   // firefix（2026-12-08）：WINTER_MUL 2→1.8（冬の死にやすさを1割下げ、区切り一での村の崩壊を防ぐ。学びの速さには触らない）
+    LEARN_AGE: 6, LEARN_SEC: 4, NEAR: 28, MAX_MARKS: 3,   // 調整：LEARN_SEC 3→2→1.5→4（覚えるのに要る時間。光の中でも暗がりでも同じつまみ）。MAX_MARKS 2→4→3（1人が持てる技の上限）。
+    // バランス調整（2026-12-08、ユーザーの試遊「技の取得が早すぎる」「上限も3つでいい」「固まって同じ技をとってしまってる」）：
+    //   LEARN_SEC 1.5→4（光の中でも、しばらく照らし続けてやっと1つ覚える）、MAX_MARKS 4→3（ユーザーの指定）。
+    //   下の LEARN_COOL・LEARN_COOL_FAIL・LEARN_COOL_BREAK は、前は learnStep・resolveLearn に書いてあった数（1.5・5・1.2）をつまみにしたもの
+    LEARN_COOL: 6, LEARN_COOL_FAIL: 8, LEARN_COOL_BREAK: 2,   // 覚えた後・覚えそこねた後・途中で離れた後に、次を学び始めるまでの秒（前は 1.5・5・1.2）
+    // 学ぶ技の選び方（バランス調整 2026-12-08。lessonScore）：近く（NEAR）の人の技のうち、村で持ち手の少ない技ほど先に学ぶ。
+    //   重み＝（崩れた印なら LEARN_BAD_W）÷（1＋村の持ち手の数）^LEARN_RARE。村の人の LEARN_SAT（半分）以上が持つ技は、もう学ばない
+    //   （ただし持ち手が LEARN_SAT_MIN 人に満たないうちは学ぶ）。LEARN_RARE 0・LEARN_SAT 2 で、ほぼ前の選び方（近い人の、先に持った技）に戻る
+    LEARN_RARE: 1, LEARN_BAD_W: 0.5, LEARN_SAT: 0.5, LEARN_SAT_MIN: 3,
+    GUEST_SCARCE: 1,            // 舟の客の2つ目の技：足りない技がない時、村で持ち手がこの数以下の技を運ぶ（バランス調整 2026-12-08。前は2つ目を運ばなかった）
     P_OK: 0.40, P_BAD: 0.45,    // 暗がり：正しい40%・崩れた45%・覚えない15%
     P_NONE_FROM_BAD: 0.40,      // 崩れた印から暗がりで覚える時の、覚えない率
-    SPARK_HOLD: 2.5, SPARK_P: 0.80, PLANT_P: 0.20,        // 調整：SPARK_HOLD 4→3→2.5、SPARK_P 0.30→0.50→0.80（暗がりの発明を起きやすく。2回目：並んで休む4〜7秒の中で火花が出きるように）
-    POP_MAX: 14, BIRTH_BASE: 0.10, BIRTH_NET: 0.06, OAMI_MUL: 1.8, FERT_MIN: 17, FERT_MAX: 44,
+    SPARK_HOLD: 2.5, SPARK_P: 0.80, PLANT_P: 0.06,        // 調整：SPARK_HOLD 4→3→2.5、SPARK_P 0.30→0.50→0.80（暗がりの発明を起きやすく。2回目：並んで休む4〜7秒の中で火花が出きるように）。
+                                                          // バランス調整（2026-12-08）：PLANT_P 0.20→0.12（材料が揃ってから植えるまでを少し長く。最初の発明の SPARK_* は据え置き）
+                                                          // firefix（2026-12-08）：PLANT_P 0.12→0.08（区切り二・三の進みを遅らせ、通しを14〜16分・答える光の到来を12〜15分に寄せる。ただし PLANT_P は区切り一の「植える」にも同じ値が使われるため、最初の島を案内どおりに進めた通しの「区切り一を植えて終えた」は 6/10→2/10 に減った＝verify3 §11。区切り一の上限は 330 のまま）。Muse：0.08→0.06（探り F3 で火消え 0/156・follow 12:27 を確認）
+    POP_MAX: 14, BIRTH_BASE: 0.25, BIRTH_NET: 0.06, OAMI_MUL: 1.8, FERT_MIN: 17, FERT_MAX: 44,   // firefix（2026-12-08、Muse）：BIRTH_BASE 0.10→0.25（区切り一で食べ物が増えず誕生が回らない種＝5003・9012・9024の崩壊を防ぐ。冬の緩和だけでは直らなかった。区切り一の14人超えは第1段からの既知のもので合否外。BIRTH_NETは据え置き）
     TREES: 12, TREE_REGROW: 8, BURN_TREES: 3, HOLD_SEC: 0.5, BURN_COOL: 1.2,
     SHIP_GAP: [38, 30, 22, 34], SHIP_CALL_MIN: 4, SHIP_CALL_MAX: 12, FUNE_EVERY: 40,
     PASS_SPEED: 6.5, APPROACH: 5, GUEST_MIN_STAY: 10,
@@ -145,19 +157,22 @@ var LPS = (function () {
     TOME_AGE: 42, TOME_LIFE: 66, TOME_DIE_ALONE: 0.45, TOME_DIE_SAVED: 0.2,   // 調整：最初の冬のトメ 0.9→0.6→0.45（一人で持つ時）・0.5→0.3→0.2（救った時）。2回目の冬以降のトメ（ふつうの冬の式）は据え置き
     CAP_PER_MIN: 3, CAP_DUR: 2.6,
     AIM_AT: 2, AIM_DUR: 3.4,    // 調整で足した：区切りの始めの狙いの字幕（区切りの始めから2秒、3.4秒出す）
-    // ---- 段2（design-v7-stage2.md 7-2）。上の第1段の値は、「調整」と書いたもの（2026-12-07 の調整）のほかは変えていない ----
-    SEG_CAP: [240, 150, 150, 120],            // 区切りの上限（秒）。一は灯してから
+    // ---- 段2（design-v7-stage2.md 7-2）。上の第1段の値は、「調整」と書いたもの（2026-12-07 の調整）と「バランス調整」と書いたもの（2026-12-08）のほかは変えていない ----
+    // バランス調整（2026-12-08、ユーザー「展開はもっとゆっくりでいい」「一回で飽きちゃう」）：1回の通しを中央値で15分前後、答える光の到来を12〜15分に寄せる。
+    //   SEG_CAP [240,150,150,120]→[330,255,255,150]、ERA_P 0.20→0.05、WINTER_GAP_SEG [1,1,1.1,1.2]→[1.25,1.25,1.35,1.45]、
+    //   SIGN_ACTIVE 45→60・SIGN_HINT_END 75→90（上の PLANT_P・LEARN_* も同じ調整）
+    SEG_CAP: [330, 270, 270, 165],            // 区切りの上限（秒）。一は灯してから（330秒＝82年）。firefix（2026-12-08）：[330,255,255,150]→[330,270,270,165]（一は据え置き＝区切り一の冬の回数を増やさない。二〜四だけ延ばす）
     SEG_FX: { plant: 7, inv: 5, cap: 5 },     // 区切りの終わりの演出（秒）
     GAP_SEC: 5, GAP_YEARS: [800, 500, 120], GAP_SWAP: 2.2,   // 間の長さ・過ぎる年・村が入れ替わる時刻（星を引いている間）
     DUSK_SEC: 25,                             // 千年で消える印が脈打ち始める、区切りの残り秒
     CARRY_MIN: 2, CARRY_MAX: 4, INV_FLOOR: 2, FOOD_FLOOR: 2, GAP_BAD: 1,
     GAP_POP_MUL: { seed: 1.3, forest: 1.1 }, POP_NEW_MIN: 6, POP_OUT: 2,
     POP_MAX_SEG: [14, 16, 18, 18],
-    WINTER_GAP_SEG: [1, 1, 1.1, 1.2], COLD_GAP: 0.85, COLD_HARSH_TREES: 7,
+    WINTER_GAP_SEG: [1.5, 1.5, 1.6, 1.7], COLD_GAP: 0.85, COLD_HARSH_TREES: 7,   // 監督の間（最初の160秒）の冬は WINTER_GAP_GUIDED のままで、これは効かない。firefix（2026-12-08）：[1.25,1.25,1.35,1.45]→[1.5,1.5,1.6,1.7]（冬の間隔を開け、区切りごとの冬の回数を減らす）
     SHIP_GAP_SEG: [1, 0.9, 0.8, 0.8], SEG_SHIP_AT: 12,
     TREE_REGROW_FOREST: 6,
     SEED_FOOD_MUL: 1.25, FOREST_FOOD_MUL: 0.85, FOREST_BURN_TREES: 2,   // 4-3「遊びの差」の文を数にしたもの（7-2 の表にはない。報告に記載）
-    ERA_P: 0.20,
+    ERA_P: 0.02,                              // 時代の発明の毎秒の確率（バランス調整 0.20→0.05：暗がりの発明の直後に、同じ二人で時代の発明まで続けて起きるのを減らす。firefix 0.05→0.02：区切り二・三の進みをさらに遅らせる。Muse：探り F3 では 0.03 にしたが、棚の印が区切り四で 9 になる通しが 11 回出たため 0.02 に戻した（探り F4 で 156 通し中 3 回に減り、火消えは 0 のまま）。棚の 9 つ目は表示側の問題として残る）
     SEND_MIN_POP: 8, SEND_MAX: 4, SEND_MIN: 2, SEND_COOL: 30, LIGHTS_MAX: 3, SEND_HINT_SEC: 20,
     COLONY_KEEP_MIN: 3, COLONY_GUEST_P: 0.5,
     LEAVE_P: 0.35, LEAVE_POP: 8, LEAVE_AGE: [16, 30],
@@ -171,7 +186,7 @@ var LPS = (function () {
       koe:      { n: '〈町から来た声〉', x: 300, r1: 65, pull1: 0.75, give: 5 }
     },
     AI_GIVE_COOL: 6, AI_SAFE: 3, AI_ROLE_EQ: 2,
-    SIGN_AT: 5, SIGN_ACTIVE: 45, SIGN_HOLD: 3, SIGN_R: 22, COEX_MIN3: 3, SIGN_HINT_END: 75,
+    SIGN_AT: 5, SIGN_ACTIVE: 60, SIGN_HOLD: 3, SIGN_R: 22, COEX_MIN3: 3, SIGN_HINT_END: 90,   // バランス調整：SIGN_ACTIVE 45→60・SIGN_HINT_END 75→90
     KILN_BURN: 20, MACHINE_TREES: 0.5, GAIYOU_FUNE_EVERY: 25, GAIYOU_LEAVE_MUL: 1.5,
     SAVE_EVERY: 15,
     ORE_P: 0.6, COLD_P: 0.35,
@@ -580,6 +595,21 @@ var LPS = (function () {
       if (aiOn() && inAI(p)) return false; // 区切り四：答える光の中では、人どうしで覚えない（5-1）
       return true;
     }
+    // 学ぶ技の選び方（バランス調整 2026-12-08。ユーザー「固まって同じ技をとってしまってる」）。乱数は引かない。
+    // 前は「いちばん近い人の、先に持った技（崩れていない方）」を学んだので、最初の技（網・鉢・縄）が村中に満ちて、
+    // 上限まで埋まった人はもう何も学ばず、後の技に届かなかった。今は近く（NEAR）の人の技すべてから、村で持ち手の少ない技を選ぶ。
+    // learnSat：これ以上の持ち手がいる技は「もう足りている」として学ばない（村の人の LEARN_SAT、ただし LEARN_SAT_MIN 人以上）
+    function learnSat() {
+      var n = 0;
+      for (var i = 0; i < S.people.length; i++) { var q = S.people[i]; if (q.alive && !q.guest && !q.inBoat) n++; }
+      return Math.max(K.LEARN_SAT_MIN, Math.ceil(n * K.LEARN_SAT));
+    }
+    // 重み：持ち手が少ないほど大きい。崩れた印は LEARN_BAD_W 倍（前と同じく、正しい写しを先に選ぶ）。足りている技は0
+    function lessonScore(s, sat) {
+      var c0 = S.count[s.k] || 0;
+      if (c0 >= sat) return 0;
+      return (s.bad ? K.LEARN_BAD_W : 1) / Math.pow(1 + c0, K.LEARN_RARE);
+    }
     function learnStep(dt) {
       var all = S.people;
       for (var i = 0; i < all.length; i++) {
@@ -588,7 +618,7 @@ var LPS = (function () {
         if (p.learn) {
           var q = byId(p.learn.q);
           if (!q || !active(q) || Math.abs(q.x - p.x) > K.NEAR * 1.6 || has(p, p.learn.k) || p.skills.length >= K.MAX_MARKS || (aiOn() && (inAI(p) || inAI(q)))) {
-            p.learn = null; p.learnCool = 1.2; continue;
+            p.learn = null; p.learnCool = K.LEARN_COOL_BREAK; continue;
           }
           p.learn.lit = p.lit;
           if (p.moving || q.moving) continue;
@@ -597,16 +627,14 @@ var LPS = (function () {
           continue;
         }
         if (p.age < K.LEARN_AGE || p.skills.length >= K.MAX_MARKS || p.learnCool > 0 || p.moving || !learningAllowed(p)) continue;
-        var best = null, bk = null, bd = 1e9;
+        // 重みのいちばん大きい（人・技）を選ぶ。同じ重みなら近い人、同じ人なら先に持った技
+        var best = null, bk = null, bd = 1e9, bs = 0, sat = learnSat();
         for (var j = 0; j < all.length; j++) {
           var t = all[j];
           if (t === p || !active(t) || t.moving || t.age < K.LEARN_AGE || (aiOn() && inAI(t))) continue;
           var d = Math.abs(t.x - p.x);
-          if (d > K.NEAR || d >= bd) continue;
-          var kk = null;
-          for (var a = 0; a < t.skills.length; a++) if (!t.skills[a].bad && !has(p, t.skills[a].k)) { kk = t.skills[a]; break; }
-          if (!kk) for (a = 0; a < t.skills.length; a++) if (!has(p, t.skills[a].k)) { kk = t.skills[a]; break; }
-          if (kk) { best = t; bk = kk; bd = d; }
+          if (d > K.NEAR) continue;
+          for (var a = 0; a < t.skills.length; a++) { var s = t.skills[a]; if (has(p, s.k)) continue; var sc = lessonScore(s, sat); if (sc > bs || (sc === bs && sc > 0 && d < bd)) { best = t; bk = s; bs = sc; bd = d; } }
         }
         if (best) { p.learn = { q: best.id, k: bk.k, t: 0, fromBad: bk.bad, lit: p.lit }; emit('learnStart', { pid: p.id, q: best.id, k: bk.k }); }
       }
@@ -623,9 +651,9 @@ var LPS = (function () {
           out = r < K.P_OK * sc ? 'ok' : r < keep ? 'bad' : 'none';
         } else out = r < K.P_OK ? 'ok' : r < K.P_OK + K.P_BAD ? 'bad' : 'none';
       }
-      if (out === 'none') { p.learnCool = 5; emit('learnFail', { pid: p.id, k: L.k }); return; }
+      if (out === 'none') { p.learnCool = K.LEARN_COOL_FAIL; emit('learnFail', { pid: p.id, k: L.k }); return; }
       giveSkill(p, L.k, out === 'bad');
-      p.learnCool = 1.5;
+      p.learnCool = K.LEARN_COOL;
       emit('learn', { pid: p.id, k: L.k, bad: out === 'bad', lit: lit });
       if (lit && p.age < 14 && !S.seen.learnCap) {
         S.seen.learnCap = true; emit('seen', { k: 'learnCap' });
@@ -1040,6 +1068,8 @@ var LPS = (function () {
         list.forEach(function (k) { if (used.indexOf(k) >= 0) return; var c0 = S.count[k] || 0; if (c0 < bc) { bc = c0; best = k; } });
         return best;
       }
+      // バランス調整（2026-12-08）：足りない印・失った印がない時、2つ目には村で持ち手が GUEST_SCARCE 人以下の印を運ぶ（前は運ばなかった）
+      function scarceIn(list) { var k = rarestIn(list); return k && (S.count[k] || 0) <= K.GUEST_SCARCE ? k : null; }
       var kits = [];
       for (var i = 0; i < n; i++) {
         var list = [];
@@ -1048,7 +1078,7 @@ var LPS = (function () {
           if (k0) { list.push(k0); used.push(k0); }
         }
         while (list.length < (i === 0 ? 2 : 1)) {
-          var k1 = pick(need) || pick(lostL) || (list.length ? null : rarestIn(g));
+          var k1 = pick(need) || pick(lostL) || (list.length ? scarceIn(g) : rarestIn(g));
           if (!k1) break;
           list.push(k1); used.push(k1);
         }
@@ -1093,6 +1123,7 @@ var LPS = (function () {
       else if (lack.length) g1.push(lack[Math.floor(R() * lack.length)]);
       else g1.push(rarest());
       if (S.count.kusa === 0 && g1.indexOf('kusa') < 0) g1.push('kusa');
+      if (g1.length < 2) { var sc1 = rarest(g1); if (S.count[sc1] <= K.GUEST_SCARCE) g1.push(sc1); }   // バランス調整：2つ目に、村で持ち手が1人以下の技
       var sk = [g1];
       if (n > 1) {
         var rest = lostBase.filter(function (k) { return g1.indexOf(k) < 0; });
@@ -1589,7 +1620,7 @@ var LPS = (function () {
       shipStep(dt);
       dirStep(dt);
       if (S.seg > 1) { seg2Step(dt); if (S.phase !== 'play') return; }
-      // 区切りの上限（段2）。区切り一は灯して240秒（＝60年。第1段の150年の「永い火」より前に来る）
+      // 区切りの上限（段2）。区切り一は灯して K.SEG_CAP[0] 秒（バランス調整 2026-12-08 で 240→330秒＝82年。第1段の150年の「永い火」より前に来る）
       if (S.seg < 4 && segTp() >= S.segCap) { segEnd('cap', S.seg === 1 ? 352 : CX); return; }
       if (villagers().length === 0) startEnding('out', CX);
     }
@@ -2180,20 +2211,30 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
   }
 
   // ---------- 終わりの画面（最終案 4-5：結末の名と3行・60字まで。段2 5-4） ----------
-  var DIR_LINE = {
-    coex: function (f) { return f + 'は、火のそばに座る一人になった'; },
-    ruin: function (f) { return '技はひとつずつ、' + f + 'に預けられた'; },
-    flee: function (f) { return '人は舟で、' + f + 'のいない浜へ渡った'; },
-    split: function (f) { return f + 'と生きる者と、拒む者に分かれた'; }
+  // 文の直し（2026-12-08、ユーザーの試遊「言葉の意味が少しわかりにくい」）：2行目は誰が・どうなったかを平たく書く。
+  // 1行目の姿の名の下に、それが何かを1行添える（AI_WHAT。.lw の行）。習慣は、遊びで起きない出来事（揉める・決められない）を書いていた2つだけ直す。
+  // 行が1つ増えるので、60字の上限は越えることがある（手で数えて、一番長い組み合わせで74字。2行目は〈町から来た声〉でも23字まで）
+  var AI_WHAT = {
+    ito: '雷の糸から人が作った、答える知恵',
+    haguruma: '火で回る輪から人が作った、答える知恵',
+    tsubo: '窯の技から人が作った、答える知恵',
+    me: '丘の鏡から人が作った、答える知恵',
+    koe: '遠くの町で人が作った、答える知恵'
   };
-  var HAB_LINE = { share: 'この村は、技を皆で持った', alone: 'この村は、大事なものを一人に任せた', sea: 'この村は、揉めると海へ出た', split: 'この村は、決められない時は二つにした' };
+  var DIR_LINE = {
+    coex: function (f) { return f + 'は村に残り、人と一緒に暮らした'; },
+    ruin: function (f) { return '人は技をすべて' + f + 'に預けて忘れた'; },
+    flee: function (f) { return '人は' + f + 'を離れ、舟で別の島へ渡った'; },
+    split: function (f) { return '村は' + f + 'と暮らす側と拒む側に割れた'; }
+  };
+  var HAB_LINE = { share: 'この村は、技を皆で持った', alone: 'この村は、大事なものを一人に任せた', sea: 'この村は、若者がよく舟で海へ出た', split: 'この村は、火種を分けて別の島に村を作った' };
   function endTexts(S) {
     if (!S.ending || S.ending.kind !== 'ai') {
       var T = { plant: ['植える', 'この浜に、畑ができた'], longfire: ['永い火', 'この浜は、変わらなかった'], out: ['火が消えた', '浜に、石だけが残った'] }[S.ending ? S.ending.kind : 'out'];
       return [T[0], T[1], '', '', ''];
     }
-    var d = S.ending.dir, f = K.AI_FORM[S.ai ? S.ai.form : 'koe'].n, hab = sim.topHabits()[0];
-    return [C.DIR_NAME[d], sim.pathName() + 'と' + f, DIR_LINE[d](f), HAB_LINE[hab], ''];
+    var d = S.ending.dir, form = S.ai ? S.ai.form : 'koe', f = K.AI_FORM[form].n, hab = sim.topHabits()[0];
+    return [C.DIR_NAME[d], sim.pathName() + 'と' + f, DIR_LINE[d](f), HAB_LINE[hab], AI_WHAT[form] || ''];
   }
   function showEnd(kind) {
     var S = sim.S, tx = endTexts(S);
@@ -2201,6 +2242,7 @@ if (typeof globalThis !== 'undefined') globalThis.LPS = LPS;
     el.querySelector('.nm').textContent = tx[0];
     el.querySelector('.ln').textContent = kind === 'ai' ? '' : tx[1];
     el.querySelector('.l1').textContent = kind === 'ai' ? tx[1] : '';
+    el.querySelector('.lw').textContent = kind === 'ai' ? tx[4] : '';
     el.querySelector('.l2').textContent = kind === 'ai' ? tx[2] : '';
     el.querySelector('.l3').textContent = kind === 'ai' ? tx[3] : '';
     el.querySelector('.tm').textContent = '遊んだ時間 ' + Math.floor(s / 60) + '分' + (s % 60) + '秒';
