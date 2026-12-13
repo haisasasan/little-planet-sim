@@ -16,11 +16,16 @@ canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
 // ===== 画面：整数倍ドット格子（引き伸ばしなし） =====
 const cv = document.getElementById('c'), cx = cv.getContext('2d');
 const lo = document.createElement('canvas'), g = lo.getContext('2d');
-let W = 506, H = 234, S = 1, DW = 1, DH = 1, OX = 0, OY = 0, PORTRAIT = false;
-// 引きの画（横向きが基本）：論理幅 ≈500 に近い整数倍（iPhone 横 2532x1170 で 5倍＝506x234、主人公16ドット＝約27pt・画面高の7%）。
-// 村全体と川・林・地平・空が一画面に入る幅。1ドットは 1CSSpx 以上（S≥dpr）、高さは 176 以上。
+let W = 361, H = 167, S = 1, DW = 1, DH = 1, OX = 0, OY = 0, PORTRAIT = false;
+// 引きの画（横向きが基本）：論理幅 TW に近くなる整数倍 S（S = round(画面幅/TW)。主人公は16ドットのまま、S が大きいほど大きく見える）。
+// 既定 TW=360：iPhone 横 2532x1170 で 7倍＝361x167、主人公16ドット＝約37pt（前の版 TW=500 の5倍より ×1.4）。
+// 村（川〜東の家）・地平・空が一画面に入る幅。1ドットは 1CSSpx 以上（S≥dpr）。高さの下限 HMIN も TW に比例（横長の窓で潰れない）。
 // 縦向きでも同じ横長の画を中央に置いて遊べる（上下は夜の色の余白、下の余白に「横にする」携帯の絵）
-const TW = 500, HMIN = 176;
+// 大きさの比べ方：URL に ?tw=N（iPhone 横 2532 幅で 500→5倍＝前の版／420→6倍 ×1.2／360→7倍 ×1.4＝既定／310→8倍 ×1.6）
+const TW_DEFAULT = 360;
+const TW = (()=>{ const q = (window.location && window.location.search) || '', m = /[?&]tw=(\d+)/.exec(q);
+  return m ? Math.min(640, Math.max(240, +m[1])) : TW_DEFAULT; })();
+const HMIN = Math.max(120, Math.round(TW*0.42));   // 120＝選択の窓（gy-76）と地面の断面（38）が収まる最小の高さ
 function fit(){
   const dpr = window.devicePixelRatio || 1;
   DW = Math.floor(innerWidth*dpr); DH = Math.floor(innerHeight*dpr);
@@ -350,6 +355,7 @@ function drawTraveller(sx, fy, o){
 // res: 確定した選択（T_DECIDE までは null）。0=マントで守る／1=ホノに教える
 let res = null;
 const SIT_X = HEARTH_X-20, HOUSE_R = HEARTH_X+26, HOUSE_L = HEARTH_X-34, NEWFIRE_X = HOUSE_R-3; // B の新しい火は家の戸口（雨をしのげる）
+const VILLAGE_E = HEARTH_X + 90 + 16;   // 冒頭の村の東の端（いちばん東の家 HEARTH_X+90 の屋根の裾、半幅16）
 function travX(){
   if (t < T_ASK) return 120 + t*9;                       // 雨の中を歩いて着く
   if (t < T_DECIDE) return 183 + (t-T_ASK)*0.5;          // 選ぶ間もゆっくり歩き続ける
@@ -397,8 +403,11 @@ function travX2(){
 // 定点の舞台：川（0）から東の家（354）までの真ん中を画面の中心に。村全体と川・林・地平・空が一目で分かる引きの画。
 // 冒頭も一世代後も同じ画角（育成の見せ方の定石＝同じ場所・同じ構図の前後比較）。カメラが動くのは旅の間だけ
 const VIEW_C = 172;
+// 舞台の左端：画角が狭くても川（RIVER_X±RIVER_W。冒頭の飛び石／一世代後の橋と嵐）を西岸ごと切らない＝川が村の左の縁になる。
+// 幅376以上（縦向き390・?tw=420/500）では従来どおり VIEW_C が中心。既定 361 幅は [-16,345]：東の端の新しい家（354）は縁で切れる
+const stageBase = ()=> Math.min(VIEW_C - W*0.5, RIVER_X - RIVER_W - 5);
 function camX(tx){
-  const base = VIEW_C - W*0.5;
+  const base = stageBase();
   if (t < T_GO) return Math.round(base);           // 冒頭〜旅立ち：舞台は動かず、旅人が画面の中を歩いて去る
   const camA = C_WORLD + base;                     // 一世代後の村を、冒頭と同じ画角で
   const camB = Math.min(camA, C_WORLD + RIVER_X - RIVER_W - 16);   // 嵐：幅の狭い画面でだけ、川が入るよう左へ寄せる
@@ -651,7 +660,9 @@ function drawCelestial(){
 function drawEraHint(cam){
   if (t < T_LEAVE) return;
   const k = ease((t-T_LEAVE-0.6)/1.8) * (1-ease((t-T_JOURNEY)/1.5)); if (k<=0) return;   // 旅の早送りが始まると霞に消える
-  const base = VIEW_C - W*0.5, sx = Math.round(W - 80 - (cam-base)*0.25), y = GY - 22;   // 定点の舞台の右寄りの地平に（村と古木の間）
+  // 定点の舞台の右寄りの地平に（村と古木の間）。画角が狭い時も冒頭の東の家（VILLAGE_E）の屋根の後ろに重ならないよう、その右へ。
+  // 入りきらない幅では画面の外から始まり、カメラが旅人を追うと遠景の速さ（0.25）で入ってくる
+  const base = stageBase(), sx = Math.round(Math.max(W - 80, VILLAGE_E - base + 20) - (cam-base)*0.25), y = GY - 22;   // 左端 sx-16・右端 sx+18
   g.globalAlpha = k*0.85; const c = '#4a4a78';
   R(sx-1,y-3,1,5,c); R(sx+6,y-3,1,5,c); R(sx-2,y-8,10,5,c);             // 高床の倉
   for(let i=0;i<4;i++) R(sx-3+i,y-9-i,12-i*2,1,c);
@@ -1048,7 +1059,7 @@ function disc(x, y, r, c){ for (let yy=-r; yy<=r; yy++){ const w=Math.floor(Math
 function drawJourneyProps(cam){
   const L = ENV.L, gy = GY;
   // 大きな古木：何百年も立っている（旅人と同じく長く生きるもの）。小さな惑星を一周すると同じ木に戻る（420 と 420+C_WORLD）。
-  // 引きの舞台の右端にかかるので、冒頭と一世代後の同じ画角の両方に同じ木が立つ
+  // 広い画角（?tw=420 以上）では引きの舞台の右端にかかるので、冒頭と一世代後の同じ画角の両方に同じ木が立つ（既定 360 では画面の外、旅立ちで通り過ぎる）
   for (const wx of [420, 420+C_WORLD]){ const sx = Math.round(wx - cam);
     if (sx > -40 && sx < W+40){
       const bark = mix('#1e1812','#5a4030',L), bark2 = mix('#140f0a','#3e2c20',L);
